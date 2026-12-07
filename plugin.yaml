@@ -1,11 +1,11 @@
 api_version: 1
 name: db-browser
 lerd: ">=1.38"
-version: 0.1.1
+version: 0.1.2
 description: Browse, query and edit a site's database on its own tab, MySQL, MariaDB, PostgreSQL or SQLite
 docs: DOCS.md
 icon: icon.svg
-screenshots: [docs/data.png, docs/query.png, docs/structure.png]
+screenshots: [docs/hero.png, docs/data.png, docs/query.png, docs/structure.png]
 
 api:
   - path: db
