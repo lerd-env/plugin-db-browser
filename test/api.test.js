@@ -18,6 +18,7 @@ const SITES = [
   {
     name: 'shop', has_database: true, databases: [{ service: 'mysql', database: 'shop' }, { service: 'postgres', database: 'blog' }],
     worktrees: [{ branch: 'feat', path: WORKTREE }, { branch: 'own', path: WORKTREE, db_isolated: true, db_database: 'shop' }],
+    instances: [{ name: 'eu', domain: 'eu.shop.test', database: 'shop_eu' }],
   },
   { name: 'solo', has_database: true, databases: [{ service: 'mariadb-app', database: 'legacy' }] },
   { name: 'legacy' },
@@ -116,6 +117,27 @@ test('a worktree refuses the main folder\'s databases, and an unknown branch is 
   const gone = await call({ action: 'tables' }, { LERD_QUERY: 'site=shop&branch=gone' });
   assert.match(gone.error, /shop has no worktree gone/);
   assert.ok(!fs.existsSync(LOG));
+});
+
+// lerd sets LERD_INSTANCE, and db:shell then opens that instance's database
+// unless a --database names another, so none may be passed.
+test('a picked instance opens its own database, never the site\'s', async () => {
+  const onMain = { LERD_INSTANCE: 'eu', LERD_QUERY: 'site=shop&instance=eu' };
+  await call({ action: 'tables', service: 'postgres', database: 'blog' });
+  fs.rmSync(LOG + '.cwd');
+  for (const [env, cwd] of [[onMain, __dirname], [{ LERD_INSTANCE: 'eu', LERD_QUERY: 'site=shop&branch=own&instance=eu' }, WORKTREE]]) {
+    const { json, error } = await call({ action: 'tables' }, env);
+    assert.equal(error, '');
+    assert.equal(json.notice, undefined);
+    assert.deepStrictEqual(json.connections, [{ service: '', database: '', engine: '' }]);
+    const calls = fs.readFileSync(LOG + '.cwd', 'utf8').trim().split('\n');
+    assert.deepStrictEqual([...new Set(calls)], [`${cwd} $ db:shell`]);
+    fs.rmSync(LOG + '.cwd');
+  }
+  const other = await call({ action: 'rows', table: 'users', service: 'mysql', database: 'shop' }, onMain);
+  assert.match(other.error, /mysql \/ shop is not one of this site's databases/);
+  const gone = await call({ action: 'tables' }, { LERD_INSTANCE: 'zz' });
+  assert.match(gone.error, /shop has no instance zz/);
 });
 
 test('picking another of the site\'s databases opens it and is remembered', async () => {
