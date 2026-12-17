@@ -33,6 +33,8 @@ window.lerd = (() => {
       site: params.get('site') || '',
       domain: params.get('domain') || '',
       branch: params.get('branch') || '',
+      // The instance picked on a site that runs as several, empty for the main one.
+      instance: params.get('instance') || '',
       // The dashboard's language, like en, ro or zh-TW, for a page that
       // translates itself.
       lang: params.get('lang') || 'en'

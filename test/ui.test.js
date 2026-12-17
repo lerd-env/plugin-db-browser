@@ -25,7 +25,7 @@ const TABLES = {
 let current = CONNECTIONS[0];
 const waitForRelease = () => new Promise((r) => { const t = setInterval(() => { if (!window.hold) { clearInterval(t); r(); } }, 10); });
 window.lerd = {
-  context: { site: 'shop', domain: 'shop.test', branch: window.branch || '', lang: 'en' },
+  context: { site: 'shop', domain: 'shop.test', branch: window.branch || '', instance: window.instance || '', lang: 'en' },
   async api(p, { body } = {}) {
     const req = JSON.parse(body);
     window.calls.push(req);
@@ -101,8 +101,8 @@ async function open(setup) {
 
 const text = (page, sel) => page.locator(sel).textContent();
 
-test('a worktree tab sends its branch, and the site tab sends none', async () => {
-  for (const [setup, path] of [[undefined, 'db?site=shop'], ["window.branch = 'feat/x'", 'db?site=shop&branch=feat%2Fx']]) {
+test('a tab sends the worktree and the instance it is on, and the site tab sends none', async () => {
+  for (const [setup, path] of [[undefined, 'db?site=shop'], ["window.branch = 'feat/x'", 'db?site=shop&branch=feat%2Fx'], ["window.instance = 'eu'", 'db?site=shop&instance=eu']]) {
     const { page } = await open(setup);
     await page.locator('#tables button').first().click();
     await page.locator('#grid table').waitFor();

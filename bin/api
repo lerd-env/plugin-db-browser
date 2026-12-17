@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// POST /api/plugins/db-browser/db?site=<site>[&branch=<worktree>]
+// POST /api/plugins/db-browser/db?site=<site>[&branch=<worktree>][&instance=<instance>]
 // {action: "tables", service?, database?} opens one of the site's databases,
 // remembering the pick, and lists its tables; {action: "rows", table, schema,
 // offset, service?, database?} answers one page of a table; {action:
@@ -40,10 +40,22 @@ async function serviceFamilies(site) {
   return all;
 }
 
-// The folder whose databases the tab shows: the site's own, or the worktree the
-// query names, since lerd always runs this for the main folder. An unknown
-// branch is refused, never answered from the main folder's database.
+// What the tab shows databases of: the checkout, or the instance picked on it,
+// which lerd names in LERD_INSTANCE and db:shell follows by itself. Only its
+// SQLite file has to be handed on, since the .env names the main's.
 function checkoutOf(site) {
+  const folder = folderOf(site);
+  const name = process.env.LERD_INSTANCE;
+  if (!name) return folder;
+  const instance = (site.instances ?? []).find((i) => i.name === name);
+  if (!instance) throw new Error(`${site.name} has no instance ${name}`);
+  return { path: folder.path, key: `${folder.key}:${name}`, instance };
+}
+
+// The site's own folder, or the worktree the query names, since LERD_SITE_PATH
+// is always the main folder. An unknown branch is refused, never answered from
+// the main folder's database.
+function folderOf(site) {
   const branch = new URLSearchParams(process.env.LERD_QUERY ?? '').get('branch');
   if (!branch) return { ...site, path: process.env.LERD_SITE_PATH, key: site.name };
   const worktree = (site.worktrees ?? []).find((w) => w.branch === branch);
@@ -64,7 +76,7 @@ async function connect(body) {
   const requested = body.service ? { service: String(body.service), database: String(body.database ?? '') } : null;
   const { conn, notice } = pickConnection(list, requested, readSettings(DATA).connections[checkout.key]);
   if (requested && body.action === 'tables') saveConnection(DATA, checkout.key, conn);
-  return { conn: withEngine({ sitePath: checkout.path, ...conn }), list, notice };
+  return { conn: withEngine({ sitePath: checkout.path, instance: checkout.instance, ...conn }), list, notice };
 }
 
 function runQuery(conn, connection, sql, confirmed) {
